@@ -15,7 +15,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
 const $ = id => document.getElementById(id);
-let currentUser = null, isAdmin = false, isSignup = false;
+let currentUser = null, isAdmin = false, isSignup = false, stopNotifications = null, firstNoticeSnapshot = true;
 
 const adminRoute = new URLSearchParams(location.search).get('admin') === '1' || location.pathname.replace(/\/$/, '').endsWith('/admin');
 const statuses = ['جديد','تسعير الطلب','بانتظار موافقة العميل','تم التأكيد','جاري التنفيذ','مكتمل','ملغي'];
@@ -36,6 +36,34 @@ function dateText(v){
   try{return new Date(v).toLocaleString('ar-EG')}catch{return 'لم يحدد'}
 }
 
+async function createNotice(data){
+  try { await addDoc(collection(db,'notifications'),{...data,read:false,createdAt:serverTimestamp()}); }
+  catch(error){ console.error('Notification write failed:',error); }
+}
+function watchNotifications(user){
+  if(stopNotifications) stopNotifications();
+  firstNoticeSnapshot=true;
+  const noticeQuery=isAdmin?query(collection(db,'notifications'),where('recipientRole','==','admin')):query(collection(db,'notifications'),where('recipientUid','==',user.uid));
+  stopNotifications=onSnapshot(noticeQuery,snapshot=>{
+    const items=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+    $('notificationToggle').textContent='الإشعارات ('+items.filter(n=>!n.read).length+')';
+    $('notificationList').innerHTML=items.length?items.slice(0,30).map(n=>'<article class="notice-item '+(n.read?'is-read':'')+'"><div><b>'+esc(n.title||'إشعار جديد')+'</b><p>'+esc(n.body||'')+'</p></div>'+(n.read?'':'<button class="text-btn" data-read="'+n.id+'">تمت القراءة</button>')+'</article>').join(''):'<div class="notice">مفيش إشعارات لحد دلوقتي.</div>';
+    if(!firstNoticeSnapshot && 'Notification' in window && Notification.permission==='granted'){
+      snapshot.docChanges().filter(c=>c.type==='added').forEach(c=>{const n=c.doc.data();new Notification(n.title||'دشلوط إكسبريس',{body:n.body||'عندك تحديث جديد'});});
+    }
+    firstNoticeSnapshot=false;
+  },error=>{console.error('Notification listener:',error);$('notificationList').innerHTML='<div class="notice">تعذر تحميل الإشعارات. راجع قواعد Firestore.</div>';});
+}
+$('notificationToggle').addEventListener('click',()=> $('notifications').classList.toggle('hidden'));
+$('enableNotifications').addEventListener('click',async()=>{
+  if(!('Notification' in window)){toast('المتصفح لا يدعم التنبيهات.');return;}
+  const permission=await Notification.requestPermission();
+  toast(permission==='granted'?'تم تفعيل التنبيه أثناء فتح البرنامج.':'لم يتم السماح بالتنبيهات.');
+});
+$('notificationList').addEventListener('click',async event=>{
+  const b=event.target.closest('[data-read]');if(!b)return;
+  try{await updateDoc(doc(db,'notifications',b.dataset.read),{read:true});}catch(error){console.error(error);toast('تعذر تحديث الإشعار.');}
+});
 function openAuth(){
   $('authMessage').textContent='';
   $('authDialog').showModal();
@@ -102,6 +130,9 @@ onAuthStateChanged(auth,async user=>{
   $('myOrders').classList.toggle('hidden',!user||adminRoute);
   $('adminPanel').classList.add('hidden');
 
+  if(stopNotifications){stopNotifications();stopNotifications=null;}
+  $('notificationToggle').classList.toggle('hidden',!user);
+  $('notifications').classList.add('hidden');
   if(!user){
     if(adminRoute)openAuth();
     return;
@@ -125,6 +156,7 @@ onAuthStateChanged(auth,async user=>{
       return;
     }
 
+    watchNotifications(user);
     $('hero').classList.add('hidden');
     $('services').classList.add('hidden');
     $('booking').classList.add('hidden');
@@ -132,6 +164,7 @@ onAuthStateChanged(auth,async user=>{
     $('adminPanel').classList.remove('hidden');
     loadAdmin();
   }else{
+    watchNotifications(user);
     $('hero').classList.remove('hidden');
     $('services').classList.remove('hidden');
     loadMine();
@@ -146,7 +179,7 @@ $('bookingForm').addEventListener('submit',async e=>{
   btn.disabled=true;
 
   try{
-    await addDoc(collection(db,'bookings'),{
+    const bookingRef=await addDoc(collection(db,'bookings'),{
       ownerUid:currentUser.uid,
       email:currentUser.email||'',
       phone:$('phone').value.trim(),
@@ -162,6 +195,7 @@ $('bookingForm').addEventListener('submit',async e=>{
       updatedAt:serverTimestamp()
     });
 
+    await createNotice({recipientRole:'admin',ownerUid:currentUser.uid,bookingId:bookingRef.id,title:'طلب جديد',body:'وصل طلب خدمة جديد يحتاج المراجعة.'});
     e.target.reset();
     toast('طلبك وصل بنجاح، هنراجع السعر ونتواصل معاك.');
     loadMine();
@@ -221,7 +255,8 @@ await updateDoc(doc(db,'bookings',b.dataset.id),{
   customerDecision:b.dataset.decision,
   status:b.dataset.decision==='approved'?'تم التأكيد':'ملغي',
   updatedAt:serverTimestamp()
-});    
+});
+    await createNotice({recipientRole:'admin',ownerUid:currentUser.uid,bookingId:b.dataset.id,title:'رد عميل على السعر',body:b.dataset.decision==='approved'?'العميل وافق على السعر.':'العميل رفض السعر.'});    
           
 
     
@@ -253,8 +288,8 @@ function loadAdmin(){
           <p>الموعد: ${esc(x.when||'غير محدد')} · التفاصيل: ${esc(x.details||'لا توجد')}</p>
           <p>قرار العميل: ${x.customerDecision==='approved'?'موافق':x.customerDecision==='rejected'?'رافض':'لم يرد بعد'}</p>
           <div class="admin-controls">
-            <input type="number" min="0" step="1" placeholder="السعر بالجنيه" value="${x.quote??''}" data-quote="${d.id}">
-            <select data-status="${d.id}">
+            <input type="number" min="0" step="1" placeholder="السعر بالجنيه" value="${x.quote??''}" data-quote="${d.id}" data-owner="${esc(x.ownerUid)}">
+            <select data-status="${d.id}" data-old-status="${esc(x.status)}">
               ${statuses.map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}
             </select>
             <button class="btn btn-primary" data-save="${d.id}">حفظ</button>
@@ -297,6 +332,8 @@ $('adminOrders').addEventListener('click',async e=>{
     };
 
     await updateDoc(doc(db,'bookings',id),patch);
+    const noticeText=status==='بانتظار موافقة العميل'?'تم تحديد سعر طلبك، افتح طلباتي لمراجعة السعر.':status!==statusInput.dataset.oldStatus?'تم تحديث حالة طلبك إلى: '+status:'تم تحديث بيانات طلبك.';
+    await createNotice({recipientRole:'customer',recipientUid:quoteInput.dataset.owner,bookingId:id,title:'تحديث على طلبك',body:noticeText});
     toast('تم حفظ التعديلات');
   }catch(err){
     console.error(err);
