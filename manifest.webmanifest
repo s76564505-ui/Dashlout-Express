@@ -1,1 +1,31 @@
-{"name":"دشلوط إكسبريس","short_name":"دشلوط إكسبريس","start_url":"/","display":"standalone","background_color":"#f6f9f7","theme_color":"#123c35","lang":"ar","dir":"rtl","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "دشلوط إكسبريس",
+  "short_name": "دشلوط إكسبريس",
+  "description": "اطلب توصيل الطلبات والأغراض والمشاوير من دشلوط والقرى القريبة.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f9f7",
+  "theme_color": "#123c35",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": [
+    "travel",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
