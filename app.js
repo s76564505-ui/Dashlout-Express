@@ -341,6 +341,30 @@ $('adminOrders').addEventListener('click',async e=>{
   }
 });
 
+
+let deferredInstallPrompt = null;
+const installButton = $('installApp');
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  installButton.classList.remove('hidden');
+});
+installButton.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) {
+    toast('افتح قائمة Chrome ثم اختر إضافة إلى الشاشة الرئيسية أو تثبيت التطبيق.');
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  if (choice.outcome === 'accepted') toast('جاري تثبيت دشلوط إكسبريس.');
+  deferredInstallPrompt = null;
+  installButton.classList.add('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  installButton.classList.add('hidden');
+  toast('تم تثبيت دشلوط إكسبريس على جهازك.');
+});
+
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
