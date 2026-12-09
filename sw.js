@@ -1,4 +1,4 @@
-const CACHE = 'dashlout-express-v3';
+const CACHE = 'dashlout-express-v4';
 
 self.addEventListener('install', event => {
   event.waitUntil(
