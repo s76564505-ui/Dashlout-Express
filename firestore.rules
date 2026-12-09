@@ -19,7 +19,7 @@ service cloud.firestore {
         && request.resource.data.customerDecision == 'pending'
         && request.resource.data.keys().hasOnly(['ownerUid','email','phone','serviceType','pickup','dropoff','when','details','status','quote','customerDecision','createdAt','updatedAt']);
       allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow update: if isAdmin() || (signedIn()
+      allow update: if (isAdmin()\n        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quote','status','updatedAt'])\n        && (request.resource.data.quote == null || (request.resource.data.quote is number && request.resource.data.quote >= 0))\n        && request.resource.data.status in ['جديد','تسعير الطلب','بانتظار موافقة العميل','تم التأكيد','جاري التنفيذ','مكتمل','ملغي'])\n        ) || (signedIn()
         && resource.data.ownerUid == request.auth.uid
         && resource.data.status == 'بانتظار موافقة العميل'
         && resource.data.customerDecision == 'pending'
