@@ -43,7 +43,7 @@ async function createNotice(data){
 function watchNotifications(user){
   if(stopNotifications) stopNotifications();
   firstNoticeSnapshot=true;
-  const noticeQuery=isAdmin?query(collection(db,'notifications'),where('recipientRole','==','admin')):query(collection(db,'notifications'),where('recipientUid','==',user.uid));
+  const noticeQuery=isAdmin?query(collection(db,'notifications'),where('recipientRole','==','admin')):query(collection(db,'notifications'),where('recipientRole','==','customer'),where('recipientUid','==',user.uid));
   stopNotifications=onSnapshot(noticeQuery,snapshot=>{
     const items=snapshot.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
     $('notificationToggle').textContent='الإشعارات ('+items.filter(n=>!n.read).length+')';
