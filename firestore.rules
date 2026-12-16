@@ -7,40 +7,88 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
     }
+    function validStatus(s) {
+      return s in ['جديد','تسعير الطلب','بانتظار موافقة العميل','تم التأكيد','جاري التنفيذ','مكتمل','ملغي'];
+    }
+
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
+      // إنشاء حساب الإدارة وتفعيله يتم يدويًا من Firebase Console فقط.
       allow write: if false;
     }
+
     match /bookings/{bookingId} {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == 'جديد'
         && request.resource.data.quote == null
         && request.resource.data.customerDecision == 'pending'
-        && request.resource.data.keys().hasOnly(['ownerUid','email','phone','serviceType','pickup','dropoff','when','details','status','quote','customerDecision','createdAt','updatedAt']);
-      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow update: if (isAdmin()\n        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quote','status','updatedAt'])\n        && (request.resource.data.quote == null || (request.resource.data.quote is number && request.resource.data.quote >= 0))\n        && request.resource.data.status in ['جديد','تسعير الطلب','بانتظار موافقة العميل','تم التأكيد','جاري التنفيذ','مكتمل','ملغي'])\n        ) || (signedIn()
-        && resource.data.ownerUid == request.auth.uid
-        && resource.data.status == 'بانتظار موافقة العميل'
-        && resource.data.customerDecision == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerDecision','status','updatedAt'])
-        && request.resource.data.customerDecision in ['approved','rejected']
-        && request.resource.data.status == (request.resource.data.customerDecision == 'approved' ? 'تم التأكيد' : 'ملغي'));
+        && request.resource.data.keys().hasOnly([
+          'ownerUid','email','phone','serviceType','pickup','dropoff','when',
+          'details','status','quote','customerDecision','createdAt','updatedAt'
+        ]);
+      allow read: if signedIn()
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      // الإدارة وحدها تحدد السعر وتدير حالة التنفيذ وتثبت السعر النهائي.
+      allow update: if (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'quote','status','updatedAt','finalPrice','completedAt'
+        ])
+        && (request.resource.data.quote == null
+          || (request.resource.data.quote is number && request.resource.data.quote >= 0))
+        && validStatus(request.resource.data.status)
+        && (!('finalPrice' in request.resource.data)
+          || (request.resource.data.finalPrice is number && request.resource.data.finalPrice >= 0)))
+        // العميل يرد مرة واحدة فقط على عرض السعر، ولا يغيّر أي بيانات أخرى.
+        || (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && resource.data.status == 'بانتظار موافقة العميل'
+          && resource.data.customerDecision == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'customerDecision','status','updatedAt'
+          ])
+          && request.resource.data.customerDecision in ['approved','rejected']
+          && request.resource.data.status ==
+            (request.resource.data.customerDecision == 'approved' ? 'تم التأكيد' : 'ملغي'));
+      allow delete: if false;
     }
+
+    match /expenses/{expenseId} {
+      allow create: if isAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.category is string
+        && request.resource.data.expenseDate is timestamp
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly([
+          'amount','category','note','expenseDate','createdAt','createdBy'
+        ]);
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     match /notifications/{noticeId} {
       allow create: if signedIn() && (
         (request.resource.data.recipientRole == 'admin'
           && request.resource.data.ownerUid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['recipientRole','ownerUid','bookingId','title','body','read','createdAt']))
+          && request.resource.data.keys().hasOnly([
+            'recipientRole','ownerUid','bookingId','title','body','read','createdAt'
+          ]))
         || (isAdmin()
           && request.resource.data.recipientRole == 'customer'
           && request.resource.data.recipientUid is string
-          && request.resource.data.keys().hasOnly(['recipientRole','recipientUid','bookingId','title','body','read','createdAt']))
+          && request.resource.data.keys().hasOnly([
+            'recipientRole','recipientUid','bookingId','title','body','read','createdAt'
+          ]))
       );
       allow read: if isAdmin()
-        || (signedIn() && resource.data.recipientRole == 'customer' && resource.data.recipientUid == request.auth.uid);
+        || (signedIn() && resource.data.recipientRole == 'customer'
+          && resource.data.recipientUid == request.auth.uid);
       allow update: if (isAdmin()
-        || (signedIn() && resource.data.recipientRole == 'customer' && resource.data.recipientUid == request.auth.uid))
+        || (signedIn() && resource.data.recipientRole == 'customer'
+          && resource.data.recipientUid == request.auth.uid))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
         && request.resource.data.read is bool;
       allow delete: if false;
