@@ -3,3 +3,5 @@
 
 .notifications{max-width:1060px;margin:14px auto;padding:18px;background:#fff;border:1px solid var(--line);border-radius:16px}.notification-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.notification-list{display:grid;gap:8px;max-height:360px;overflow:auto}.notice-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px}.notice-item p{margin:4px 0 0;color:var(--muted);font-size:13px}.notice-item.is-read{opacity:.65;background:#fafcfb}@media(max-width:700px){.notifications{margin:10px 12px}.notification-head{align-items:flex-start;flex-direction:column}}
 #installApp{white-space:nowrap}
+
+.finance-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 26px}.finance-card{background:var(--mint);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:7px}.finance-card span{font-size:12px;color:var(--muted)}.finance-card strong{font-size:clamp(17px,3vw,24px);color:var(--green)}#financePanel h3{margin:24px 0 12px;font-size:17px}@media(max-width:700px){.finance-grid{grid-template-columns:1fr}}
