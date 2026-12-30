@@ -43,7 +43,28 @@
       </form>
     </section>
     <section id="myOrders" class="section hidden"><div class="section-head"><div><span class="eyebrow">متابعة</span><h2>طلباتي</h2></div></div><div id="ordersList" class="orders-list"></div></section>
-    <section id="adminPanel" class="section hidden"><div class="section-head"><div><span class="eyebrow">لوحة التحكم</span><h2>إدارة الطلبات</h2><p class="muted">الطلبات المعروضة هنا خاصة بالإدارة.</p></div></div><div id="adminOrders" class="orders-list"></div></section>
+    <section id="adminPanel" class="section hidden">
+      <div class="section-head"><div><span class="eyebrow">لوحة التحكم</span><h2>إدارة الطلبات</h2><p class="muted">الطلبات المعروضة هنا خاصة بالإدارة.</p></div></div>
+      <div id="adminOrders" class="orders-list"></div>
+      <section class="section panel" id="financePanel">
+        <div class="section-head"><div><span class="eyebrow">الحسابات</span><h2>ملخص التشغيل</h2><p class="muted">الإيراد يُحسب من الخدمات المكتملة فقط.</p></div><button id="refreshFinance" class="btn btn-outline" type="button">تحديث الحسابات</button></div>
+        <div class="finance-grid">
+          <article class="finance-card"><span>الإيرادات</span><strong id="financeRevenue">—</strong></article>
+          <article class="finance-card"><span>المصروفات</span><strong id="financeExpenses">—</strong></article>
+          <article class="finance-card"><span>صافي التشغيل</span><strong id="financeNet">—</strong></article>
+        </div>
+        <h3>تسجيل مصروف</h3>
+        <form id="expenseForm" class="form-grid">
+          <label>المبلغ بالجنيه<input id="expenseAmount" type="number" min="0.01" step="0.01" required /></label>
+          <label>نوع المصروف<select id="expenseCategory" required><option value="وقود">وقود</option><option value="صيانة">صيانة</option><option value="تشغيل">تشغيل</option><option value="أخرى">أخرى</option></select></label>
+          <label>تاريخ المصروف<input id="expenseDate" type="date" required /></label>
+          <label>ملاحظات<input id="expenseNote" type="text" maxlength="250" placeholder="اختياري" /></label>
+          <button class="btn btn-primary full" type="submit">حفظ المصروف</button>
+        </form>
+        <h3>آخر المصروفات</h3><div id="expenseList" class="orders-list"><div class="notice">اضغط تحديث الحسابات لعرض البيانات.</div></div>
+        <h3>سجل الخدمات المكتملة</h3><div id="completedList" class="orders-list"><div class="notice">اضغط تحديث الحسابات لعرض البيانات.</div></div>
+      </section>
+    </section>
   </main>
   <footer><strong>دشلوط إكسبريس</strong><span>طلبك علينا.. وتوصيلك علينا</span></footer>
   <dialog id="authDialog"><form method="dialog" class="dialog-card" id="authForm"><button class="close" value="cancel" aria-label="إغلاق">×</button><span class="eyebrow">أهلاً بيك</span><h2 id="authTitle">تسجيل الدخول</h2><label>البريد الإلكتروني<input id="email" type="email" autocomplete="email" required /></label><label>كلمة المرور<input id="password" type="password" autocomplete="current-password" minlength="6" required /></label><button class="btn btn-primary" id="authSubmit" type="button">دخول</button><button class="text-btn" id="toggleAuth" type="button">إنشاء حساب جديد</button><button class="text-btn" id="resetPassword" type="button">نسيت كلمة المرور؟</button><p id="authMessage" class="message"></p></form></dialog>
