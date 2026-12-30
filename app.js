@@ -266,7 +266,71 @@ await updateDoc(doc(db,'bookings',b.dataset.id),{
   }
 });
 
+function money(value){
+  return Number(value||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' جنيه';
+}
+
+async function loadFinance(){
+  if(!isAdmin||!currentUser)return;
+  try{
+    const [bookingSnap,expenseSnap]=await Promise.all([
+      getDocs(collection(db,'bookings')),
+      getDocs(collection(db,'expenses'))
+    ]);
+    const completed=bookingSnap.docs
+      .map(d=>({id:d.id,...d.data()}))
+      .filter(x=>x.status==='مكتمل'&&typeof x.finalPrice==='number');
+    const expenses=expenseSnap.docs.map(d=>({id:d.id,...d.data()}))
+      .sort((a,b)=>(b.expenseDate?.toMillis?.()||0)-(a.expenseDate?.toMillis?.()||0));
+    const revenue=completed.reduce((sum,x)=>sum+x.finalPrice,0);
+    const cost=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
+    $('financeRevenue').textContent=money(revenue);
+    $('financeExpenses').textContent=money(cost);
+    $('financeNet').textContent=money(revenue-cost);
+    $('expenseList').innerHTML=expenses.length?expenses.slice(0,20).map(x=>
+      '<article class="order"><div class="order-top"><b>'+esc(x.category||'مصروف')+'</b><b>'+money(x.amount)+'</b></div><p>'+esc(x.note||'بدون ملاحظات')+'</p><p>'+esc(x.expenseDate?.toDate?.().toLocaleDateString('ar-EG')||'تاريخ غير متاح')+'</p></article>'
+    ).join(''):'<div class="notice">لا توجد مصروفات مسجلة.</div>';
+    $('completedList').innerHTML=completed.length?completed.sort((a,b)=>(b.completedAt?.toMillis?.()||0)-(a.completedAt?.toMillis?.()||0)).slice(0,30).map(x=>
+      '<article class="order"><div class="order-top"><b>'+esc(x.serviceType||'خدمة')+'</b><b>'+money(x.finalPrice)+'</b></div><p>'+esc(x.phone||'')+' · '+esc(x.pickup||'')+' ← '+esc(x.dropoff||'')+'</p><p>تاريخ الإكمال: '+esc(x.completedAt?.toDate?.().toLocaleString('ar-EG')||'غير مسجل')+'</p></article>'
+    ).join(''):'<div class="notice">لا توجد خدمات مكتملة حتى الآن.</div>';
+  }catch(error){
+    console.error('Finance loading failed:',error);
+    toast('تعذر تحميل الحسابات. راجع صلاحيات Firestore.');
+  }
+}
+
+$('refreshFinance').addEventListener('click',loadFinance);
+$('expenseForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!isAdmin||!currentUser)return;
+  const amount=Number($('expenseAmount').value);
+  const dateValue=$('expenseDate').value;
+  if(!Number.isFinite(amount)||amount<=0||!dateValue){
+    toast('اكتب مبلغًا موجبًا وتاريخًا صحيحًا.');
+    return;
+  }
+  const button=event.submitter;
+  button.disabled=true;
+  try{
+    await addDoc(collection(db,'expenses'),{
+      amount,
+      category:$('expenseCategory').value,
+      note:$('expenseNote').value.trim(),
+      expenseDate:new Date(dateValue+'T12:00:00'),
+      createdAt:serverTimestamp(),
+      createdBy:currentUser.uid
+    });
+    event.target.reset();
+    toast('تم تسجيل المصروف.');
+    await loadFinance();
+  }catch(error){
+    console.error('Expense save failed:',error);
+    toast('تعذر تسجيل المصروف. راجع قواعد Firestore.');
+  }finally{button.disabled=false;}
+});
+
 function loadAdmin(){
+  loadFinance();
   const q=query(
     collection(db,'bookings'),
     orderBy('createdAt','desc')
@@ -330,6 +394,15 @@ $('adminOrders').addEventListener('click',async e=>{
       status,
       updatedAt:serverTimestamp()
     };
+
+    if(status==='مكتمل'){
+      if(quote===null){
+        toast('لا يمكن إكمال الخدمة قبل تسجيل السعر النهائي.');
+        return;
+      }
+      patch.finalPrice=quote;
+      if(statusInput.dataset.oldStatus!=='مكتمل') patch.completedAt=serverTimestamp();
+    }
 
     await updateDoc(doc(db,'bookings',id),patch);
     const noticeText=status==='بانتظار موافقة العميل'?'تم تحديد سعر طلبك، افتح طلباتي لمراجعة السعر.':status!==statusInput.dataset.oldStatus?'تم تحديث حالة طلبك إلى: '+status:'تم تحديث بيانات طلبك.';
